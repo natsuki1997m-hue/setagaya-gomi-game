@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>世田谷区 ごみ分別ゲーム</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: #f5f5f0;
+    color: #1a1a1a;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  .container { width: 100%; max-width: 600px; }
+
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 16px;
+  }
+
+  .score-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+  }
+  .stats { display: flex; gap: 8px; }
+  .stat {
+    background: #fff;
+    border: 1px solid #e8e8e8;
+    border-radius: 10px;
+    padding: 6px 14px;
+    text-align: center;
+  }
+  .stat-num { font-size: 18px; font-weight: 600; color: #1a1a1a; }
+  .stat-label { font-size: 10px; color: #999; }
+
+  .progress {
+    background: #e8e8e8;
+    border-radius: 99px;
+    height: 6px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: #1D9E75;
+    transition: width 0.35s ease;
+  }
+
+  .item-card {
+    background: #fff;
+    border: 1px solid #e8e8e8;
+    border-radius: 16px;
+    padding: 28px 20px 20px;
+    margin-bottom: 12px;
+    text-align: center;
+    min-height: 130px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .item-emoji { font-size: 54px; line-height: 1; }
+  .item-jp { font-size: 24px; font-weight: 600; color: #1a1a1a; }
+  .item-en { font-size: 14px; color: #888; }
+  .setagaya-note {
+    font-size: 11px;
+    background: #FEF3CD;
+    color: #7a4f00;
+    border-radius: 99px;
+    padding: 3px 12px;
+    display: none;
+    margin-top: 2px;
+  }
+
+  .question-label {
+    font-size: 12px;
+    color: #888;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .bins {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 480px) {
+    .bins { grid-template-columns: repeat(3, 1fr); }
+  }
+  .bin {
+    background: #fff;
+    border: 1px solid #e8e8e8;
+    border-top: 3px solid #ccc;
+    border-radius: 12px;
+    padding: 12px 6px 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.12s, transform 0.08s, box-shadow 0.12s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bin:hover { background: #f5f5f0; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+  .bin:active { transform: scale(0.97); }
+  .bin.disabled { opacity: 0.35; pointer-events: none; }
+  .bin-icon { font-size: 26px; margin-bottom: 5px; }
+  .bin-name { font-size: 11px; font-weight: 600; color: #1a1a1a; line-height: 1.3; }
+  .bin-freq { font-size: 9px; color: #aaa; margin-top: 3px; line-height: 1.4; }
+  .b-kan  { border-top-color: #378ADD; }
+  .b-fukan { border-top-color: #888; }
+  .b-pet  { border-top-color: #1D9E75; }
+  .b-shigen { border-top-color: #EF9F27; }
+  .b-sodai { border-top-color: #D4537E; }
+
+  .feedback {
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    font-size: 14px;
+    line-height: 1.7;
+    display: none;
+  }
+  .feedback.correct { background: #EAF3DE; border: 1px solid #97C459; color: #3B6D11; }
+  .feedback.wrong   { background: #FCEBEB; border: 1px solid #F09595; color: #A32D2D; }
+
+  .next-btn {
+    display: none;
+    width: 100%;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    background: #1a1a1a;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    margin-bottom: 12px;
+    transition: background 0.12s;
+  }
+  .next-btn:hover { background: #333; }
+
+  /* Result screen */
+  .result-screen { display: none; }
+  .result-top { text-align: center; padding: 24px 0 20px; }
+  .result-score { font-size: 56px; font-weight: 700; color: #1a1a1a; }
+  .result-msg { font-size: 15px; color: #888; margin-top: 8px; }
+
+  .review-section {
+    background: #fff;
+    border: 1px solid #e8e8e8;
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .review-header {
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+    background: #f9f9f7;
+    border-bottom: 1px solid #e8e8e8;
+  }
+  .review-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .review-item:last-child { border-bottom: none; }
+  .review-emoji { font-size: 26px; flex-shrink: 0; line-height: 1; margin-top: 2px; }
+  .review-jp { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+  .review-en { font-size: 12px; color: #aaa; }
+  .review-ans { font-size: 12px; color: #A32D2D; margin-top: 2px; font-weight: 600; }
+  .review-hint { font-size: 11px; color: #888; margin-top: 2px; }
+
+  .restart-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    background: #1D9E75;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .restart-btn:hover { background: #17856200; background: #158a63; }
+
+  .no-mistakes {
+    text-align: center;
+    padding: 20px;
+    font-size: 14px;
+    color: #3B6D11;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="score-bar">
+    <div>
+      <h1>🗑 世田谷区 ごみ分別ゲーム</h1>
+      <div class="subtitle">Setagaya Garbage Sorting Game</div>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num" id="correct-num">0</div>
+        <div class="stat-label">せいかい</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num" id="total-num">0</div>
+        <div class="stat-label">もんだい</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="progress">
+    <div class="progress-fill" id="prog" style="width:0%"></div>
+  </div>
+
+  <!-- Game area -->
+  <div id="game-area">
+    <div class="item-card">
+      <div class="item-emoji" id="item-emoji"></div>
+      <div class="item-jp" id="item-jp"></div>
+      <div class="item-en" id="item-en"></div>
+      <div class="setagaya-note" id="setagaya-note"></div>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+    <button class="next-btn" id="next-btn" onclick="goNext()">次の問題へ →　Next</button>
+
+    <p class="question-label">どのゴミ箱に入れますか？ / Which bin?</p>
+    <div class="bins">
+      <div class="bin b-kan" id="bin-kan" onclick="answer('燃えるごみ')">
+        <div class="bin-icon">🔥</div>
+        <div class="bin-name">燃えるごみ</div>
+        <div class="bin-freq">週2回<br>twice/week</div>
+      </div>
+      <div class="bin b-fukan" id="bin-fukan" onclick="answer('燃えないごみ')">
+        <div class="bin-icon">🪨</div>
+        <div class="bin-name">燃えないごみ</div>
+        <div class="bin-freq">月2回<br>twice/month</div>
+      </div>
+      <div class="bin b-pet" id="bin-pet" onclick="answer('ペットボトル')">
+        <div class="bin-icon">🍶</div>
+        <div class="bin-name">ペットボトル</div>
+        <div class="bin-freq">月2回<br>twice/month</div>
+      </div>
+      <div class="bin b-shigen" id="bin-shigen" onclick="answer('資源ごみ')">
+        <div class="bin-icon">♻️</div>
+        <div class="bin-name">資源ごみ</div>
+        <div class="bin-freq">週1回<br>once/week</div>
+      </div>
+      <div class="bin b-sodai" id="bin-sodai" onclick="answer('粗大ごみ')">
+        <div class="bin-icon">🛋️</div>
+        <div class="bin-name">粗大ごみ</div>
+        <div class="bin-freq">要申込<br>book ahead</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result screen -->
+  <div class="result-screen" id="result-screen">
+    <div class="result-top">
+      <div class="result-score" id="result-score"></div>
+      <div class="result-msg" id="result-msg"></div>
+    </div>
+    <div class="review-section" id="review-section">
+      <div class="review-header" id="review-header"></div>
+      <div id="review-list"></div>
+    </div>
+    <button class="restart-btn" onclick="restart()">もう一度あそぶ / Play again</button>
+  </div>
+
+</div>
+
+<script>
+const ALL = [
+  {jp:"生ごみ",en:"food scraps",emoji:"🥦",bin:"燃えるごみ",hint:"野菜・果物のくずなど / vegetable & food scraps",setagaya:null},
+  {jp:"ティッシュ",en:"tissue paper",emoji:"🧻",bin:"燃えるごみ",hint:"汚れた紙は燃えるごみ / soiled paper → burnable",setagaya:null},
+  {jp:"プラスチック容器",en:"plastic container",emoji:"🥡",bin:"燃えるごみ",hint:"世田谷区ではプラスチックは燃えるごみ！",setagaya:"⚠ 世田谷区特有：プラは燃えるごみ！"},
+  {jp:"古着・衣類",en:"old clothing",emoji:"👕",bin:"燃えるごみ",hint:"衣類・布製品は燃えるごみ / clothing → burnable",setagaya:null},
+  {jp:"シャンプーボトル",en:"shampoo bottle",emoji:"🧴",bin:"燃えるごみ",hint:"プラ容器は燃えるごみ（世田谷区）/ plastic bottle → burnable",setagaya:"⚠ 世田谷区特有：プラは燃えるごみ！"},
+  {jp:"スニーカー",en:"sneakers",emoji:"👟",bin:"燃えるごみ",hint:"ゴム・皮革製品は燃えるごみ / rubber & leather → burnable",setagaya:null},
+  {jp:"割れたガラス",en:"broken glass",emoji:"🔎",bin:"燃えないごみ",hint:"紙で包み「キケン」と書く / wrap in paper, write 'KIKEN'",setagaya:null},
+  {jp:"陶器・茶碗",en:"ceramic bowl",emoji:"🍚",bin:"燃えないごみ",hint:"陶磁器は燃えないごみ / ceramics → non-burnable",setagaya:null},
+  {jp:"使い切ったライター",en:"empty lighter",emoji:"🔥",bin:"燃えないごみ",hint:"中身を空にして別袋で / empty it first, separate bag",setagaya:null},
+  {jp:"スプレー缶",en:"spray can",emoji:"💨",bin:"燃えないごみ",hint:"中身を空にして「キケン」袋で / empty first, label 'KIKEN'",setagaya:null},
+  {jp:"小型家電",en:"small electronics",emoji:"📱",bin:"燃えないごみ",hint:"30cm以下の小型家電 / small appliances under 30cm",setagaya:null},
+  {jp:"傘",en:"umbrella",emoji:"🌂",bin:"燃えないごみ",hint:"金属部品があるので不燃 / metal parts → non-burnable",setagaya:null},
+  {jp:"ペットボトル（飲料）",en:"PET bottle (drinks)",emoji:"🍵",bin:"ペットボトル",hint:"キャップを取り、洗い、つぶす / remove cap, rinse, crush",setagaya:null},
+  {jp:"スチール缶",en:"steel can",emoji:"🥫",bin:"資源ごみ",hint:"缶類は資源ごみ / cans → recyclable",setagaya:null},
+  {jp:"アルミ缶",en:"aluminum can",emoji:"🧃",bin:"資源ごみ",hint:"缶類は資源ごみ / cans → recyclable",setagaya:null},
+  {jp:"ガラスびん",en:"glass bottle",emoji:"🍾",bin:"資源ごみ",hint:"割れていないびんは資源ごみ / unbroken bottles → recyclable",setagaya:null},
+  {jp:"新聞紙",en:"newspaper",emoji:"📰",bin:"資源ごみ",hint:"紐でしばって出す / tie with string",setagaya:null},
+  {jp:"段ボール",en:"cardboard box",emoji:"📦",bin:"資源ごみ",hint:"紐でしばって出す / tie with string",setagaya:null},
+  {jp:"雑誌・本",en:"magazines / books",emoji:"📚",bin:"資源ごみ",hint:"紐でしばって出す / tie with string",setagaya:null},
+  {jp:"牛乳パック",en:"milk carton",emoji:"🥛",bin:"資源ごみ",hint:"開いて洗い乾かして出す / open, rinse, dry",setagaya:null},
+  {jp:"ソファ",en:"sofa",emoji:"🛋️",bin:"粗大ごみ",hint:"事前に電話で申し込む / book by phone in advance",setagaya:null},
+  {jp:"自転車",en:"bicycle",emoji:"🚲",bin:"粗大ごみ",hint:"事前に電話で申し込む / book by phone in advance",setagaya:null},
+  {jp:"タンス",en:"dresser",emoji:"🗄️",bin:"粗大ごみ",hint:"30cmを超えるものは粗大ごみ / over 30cm → bulky waste",setagaya:null},
+];
+
+let queue=[], wrongItems=[], reviewLog=[], current=null;
+let correctCount=0, answeredCount=0, waiting=false;
+const TOTAL=12;
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function restart(){
+  correctCount=0; answeredCount=0; waiting=false;
+  wrongItems=[]; reviewLog=[];
+  document.getElementById('correct-num').textContent='0';
+  document.getElementById('total-num').textContent='0';
+  document.getElementById('prog').style.width='0%';
+  document.getElementById('result-screen').style.display='none';
+  document.getElementById('game-area').style.display='block';
+  document.getElementById('feedback').style.display='none';
+  document.getElementById('next-btn').style.display='none';
+  setBinsEnabled(true);
+  queue=shuffle([...ALL]).slice(0,TOTAL);
+  nextQuestion();
+}
+
+function nextQuestion(){
+  if(queue.length===0){ showResult(); return; }
+  current=queue.shift();
+  document.getElementById('item-emoji').textContent=current.emoji;
+  document.getElementById('item-jp').textContent=current.jp;
+  document.getElementById('item-en').textContent=current.en;
+  const sn=document.getElementById('setagaya-note');
+  if(current.setagaya){ sn.textContent=current.setagaya; sn.style.display='inline-block'; }
+  else { sn.style.display='none'; }
+  document.getElementById('feedback').style.display='none';
+  document.getElementById('next-btn').style.display='none';
+  setBinsEnabled(true);
+  waiting=false;
+}
+
+function setBinsEnabled(on){
+  ['bin-kan','bin-fukan','bin-pet','bin-shigen','bin-sodai'].forEach(id=>{
+    document.getElementById(id).classList.toggle('disabled',!on);
+  });
+}
+
+function answer(bin){
+  if(waiting) return;
+  waiting=true;
+  answeredCount++;
+  document.getElementById('total-num').textContent=answeredCount;
+  document.getElementById('prog').style.width=Math.round((answeredCount/TOTAL)*100)+'%';
+  const isCorrect=(bin===current.bin);
+  reviewLog.push({item:current,correct:isCorrect});
+  const fb=document.getElementById('feedback');
+  if(isCorrect){
+    correctCount++;
+    document.getElementById('correct-num').textContent=correctCount;
+    fb.className='feedback correct';
+    fb.innerHTML='✅ <strong>せいかい！ Correct!</strong><br><span style="font-size:13px">'+current.hint+'</span>';
+  } else {
+    wrongItems.push(current);
+    fb.className='feedback wrong';
+    fb.innerHTML='❌ <strong>ざんねん… Not quite.</strong><br><span style="font-size:13px">→ <strong>'+current.bin+'</strong><br>'+current.hint+'</span>';
+  }
+  fb.style.display='block';
+  setBinsEnabled(false);
+  document.getElementById('next-btn').style.display='block';
+}
+
+function goNext(){
+  document.getElementById('next-btn').style.display='none';
+  if(queue.length===0 && wrongItems.length>0){
+    queue=shuffle([...wrongItems]);
+    wrongItems=[];
+  }
+  nextQuestion();
+}
+
+function showResult(){
+  document.getElementById('game-area').style.display='none';
+  document.getElementById('result-screen').style.display='block';
+  document.getElementById('result-score').textContent=correctCount+' / '+TOTAL;
+  const pct=Math.round((correctCount/TOTAL)*100);
+  let msg='';
+  if(pct===100) msg='🎉 パーフェクト！ Perfect score!';
+  else if(pct>=80) msg='👏 とてもよくできました！ Great job!';
+  else if(pct>=60) msg='😊 よくできました！ Good effort!';
+  else msg='📖 もう一度練習しましょう！ Let\'s practice again!';
+  document.getElementById('result-msg').textContent=msg;
+
+  const wrongLog=reviewLog.filter(r=>!r.correct);
+  const rl=document.getElementById('review-list');
+  rl.innerHTML='';
+  if(wrongLog.length===0){
+    document.getElementById('review-header').textContent='まちがいなし！ No mistakes! 🎊';
+    rl.innerHTML='<div class="no-mistakes">すべてせいかい！ You got them all right!</div>';
+  } else {
+    document.getElementById('review-header').textContent='まちがえた問題 Mistakes to review ('+wrongLog.length+')';
+    wrongLog.forEach(r=>{
+      const d=document.createElement('div');
+      d.className='review-item';
+      d.innerHTML=
+        '<div class="review-emoji">'+r.item.emoji+'</div>'+
+        '<div>'+
+          '<div class="review-jp">'+r.item.jp+'</div>'+
+          '<div class="review-en">'+r.item.en+'</div>'+
+          '<div class="review-ans">→ '+r.item.bin+'</div>'+
+          '<div class="review-hint">'+r.item.hint+'</div>'+
+        '</div>';
+      rl.appendChild(d);
+    });
+  }
+}
+
+restart();
+</script>
+</body>
+</html>
